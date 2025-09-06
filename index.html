@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MiniRed Social - Directo Realista</title>
+<style>
+:root {
+  --bg:#f9fafb;
+  --card:#fff;
+  --border:#e5e7eb;
+  --primary:#2563eb;
+  --text:#111827;
+  --muted:#6b7280;
+  --radius:14px;
+  --shadow:0 4px 16px rgba(0,0,0,0.08);
+  --btn-hover:#1e40af;
+}
+body {margin:0;font-family:system-ui,sans-serif;background:var(--bg);color:var(--text);display:flex;flex-direction:column;min-height:100vh;}
+*{box-sizing:border-box;}
+#auth-wrap{flex:1;display:grid;place-items:center;padding:16px}
+.card{width:100%;max-width:400px;background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:24px;text-align:center}
+h1{margin:0 0 12px;font-size:1.4rem}
+input{width:100%;padding:12px;border-radius:var(--radius);border:1px solid var(--border);margin-bottom:12px;font-size:1rem}
+.btn{display:block;width:100%;padding:12px;border:none;border-radius:var(--radius);background:var(--primary);color:#fff;font-weight:600;font-size:1rem;cursor:pointer;margin-top:4px;transition:background .2s;}
+.btn:hover{background:var(--btn-hover);}
+.btn-secondary{background:#e5e7eb;color:var(--text);}
+.btn-secondary:hover{background:#d1d5db;}
+.error{color:red;font-size:.9rem;margin-top:4px}
+#app{display:none;flex:1;flex-direction:column;max-width:600px;margin:0 auto}
+.main{flex:1;overflow-y:auto;padding:16px}
+.bottom-nav{display:flex;justify-content:space-around;border-top:1px solid var(--border);background:#fff}
+.bottom-nav button{flex:1;border:none;background:none;padding:12px 0;font-size:1.2rem;cursor:pointer}
+.section{display:none}
+.section.active{display:block}
+.profile{display:flex;flex-direction:column;align-items:center;text-align:center}
+.avatar{width:120px;height:120px;border-radius:50%;background:#ddd center/cover no-repeat;margin-bottom:16px}
+.profile-name{font-size:1.6rem;font-weight:600;margin-bottom:6px;display:flex;align-items:center;gap:6px;}
+.verified-badge{width:20px;height:20px;}
+.followers{font-size:1rem;color:var(--muted);font-weight:500;margin-bottom:12px;}
+.btn-edit{background:#e5e7eb;color:var(--text);margin-bottom:12px;border-radius:14px;padding:10px 20px;transition:background .2s;}
+.btn-edit:hover{background:#d1d5db;}
+#edit-form{display:none;margin-top:12px;text-align:left;width:100%;max-width:300px;}
+#edit-form input{margin-bottom:10px}
+
+/* LIVE */
+#live-container{position:relative;display:none;width:100%;height:70vh;background:#000;border-radius:14px;overflow:hidden;}
+#live-video{width:100%;height:100%;object-fit:cover;}
+#live-overlay{position:absolute;top:10px;left:10px;color:white;font-weight:bold;font-size:1.2rem;z-index:10;background:rgba(0,0,0,0.4);padding:4px 8px;border-radius:6px;}
+#start-live, #stop-live{margin-top:12px;padding:10px 20px;font-size:1rem;border:none;border-radius:14px;cursor:pointer;}
+#start-live{background:var(--primary);color:white;}
+#stop-live{background:#e5e7eb;color:var(--text);}
+#stop-live:hover{background:#d1d5db;}
+
+/* RESUMEN DIRECTO */
+#live-summary{
+  position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);
+  background:#fff;border-radius:16px;padding:24px;box-shadow:0 8px 24px rgba(0,0,0,0.2);
+  display:none;flex-direction:column;align-items:center;z-index:1000;width:90%;max-width:400px;text-align:center;
+}
+#live-summary h2{margin:0 0 12px;font-size:1.4rem;}
+#live-summary p{margin:8px 0;font-size:1.1rem;}
+#close-summary{margin-top:16px;padding:10px 20px;border:none;border-radius:14px;background:var(--primary);color:#fff;font-weight:600;cursor:pointer;transition:background .2s;}
+#close-summary:hover{background:var(--btn-hover);}
+
+/* REGALOS Y ME GUSTA */
+#live-interactions{
+  position:absolute;bottom:10px;right:10px;display:flex;gap:10px;z-index:20;
+}
+.interaction-btn{background:rgba(255,255,255,0.2);border:none;color:white;font-size:1.2rem;padding:8px 12px;border-radius:12px;cursor:pointer;}
+.interaction-count{color:white;margin-left:4px;font-weight:bold;}
+</style>
+</head>
+<body>
+
+<main id="auth-wrap">
+  <div class="card">
+    <h1>Bienvenido</h1>
+    <div id="auth-choices">
+      <button id="show-login" class="btn">Iniciar sesión</button>
+      <button id="show-register" class="btn btn-secondary">Registrarse</button>
+    </div>
+    <form id="form-login" style="display:none;margin-top:12px;">
+      <input type="email" id="login-email" placeholder="Correo" required>
+      <input type="password" id="login-pass" placeholder="Contraseña" required>
+      <button class="btn" type="submit">Entrar</button>
+      <div id="login-msg"></div>
+    </form>
+    <form id="form-register" style="display:none;margin-top:12px;">
+      <input type="text" id="reg-name" placeholder="Nombre de usuario" required>
+      <input type="email" id="reg-email" placeholder="Correo" required>
+      <input type="password" id="reg-pass" placeholder="Contraseña (mín. 6)" required minlength="6">
+      <button class="btn" type="submit">Crear cuenta</button>
+      <div id="reg-msg"></div>
+    </form>
+  </div>
+</main>
+
+<div id="app">
+  <div class="main">
+    <div class="section active" id="account">
+      <div class="profile">
+        <div class="avatar" id="acc-avatar"></div>
+        <div class="profile-name" id="acc-name">
+          <span></span>
+          <img id="acc-verified" class="verified-badge" src="verificado.png" style="display:none;">
+        </div>
+        <div class="followers" id="acc-followers">0 seguidores</div>
+        <button id="edit-profile" class="btn-edit">Editar perfil</button>
+        <form id="edit-form">
+          <input type="file" id="edit-avatar" accept="image/*">
+          <button class="btn btn-secondary" type="submit">Guardar cambios</button>
+        </form>
+        <button id="logout" class="btn">Cerrar sesión</button>
+      </div>
+    </div>
+    
+    <div class="section" id="live">
+      <h2>LIVE</h2>
+      <div id="live-container">
+        <video id="live-video" autoplay playsinline muted></video>
+        <div id="live-overlay">0 espectadores</div>
+        <div id="live-interactions">
+          <button id="like-btn" class="interaction-btn">❤️ <span class="interaction-count" id="like-count">0</span></button>
+          <button id="gift-btn" class="interaction-btn">🎁 <span class="interaction-count" id="gift-count">0</span></button>
+        </div>
+      </div>
+      <button id="start-live">Hacer directo</button>
+      <button id="stop-live">Terminar directo</button>
+    </div>
+  </div>
+  <div class="bottom-nav">
+    <button data-sec="account">👤 Cuenta</button>
+    <button data-sec="live">🔴 LIVE</button>
+  </div>
+</div>
+
+<div id="live-summary">
+  <h2>Resumen del DIRECTO</h2>
+  <p id="total-viewers">Espectadores: 0</p>
+  <p id="followers-gained">Seguidores ganados: 0</p>
+  <p id="total-likes">Me gusta: 0</p>
+  <p id="total-gifts">Regalos: 0</p>
+  <button id="close-summary">Cerrar</button>
+</div>
+
+<script>
+// --- Configuración ---
+const USERS_KEY="mini_users",SESSION_KEY="mini_session";
+let currentUser=null;
+
+const authWrap=document.getElementById("auth-wrap"),app=document.getElementById("app");
+const formLogin=document.getElementById("form-login"),formRegister=document.getElementById("form-register");
+const loginMsg=document.getElementById("login-msg"),regMsg=document.getElementById("reg-msg");
+const accName=document.getElementById("acc-name").querySelector("span"),accVerified=document.getElementById("acc-verified");
+const accFollowers=document.getElementById("acc-followers"),accAvatar=document.getElementById("acc-avatar");
+const editForm=document.getElementById("edit-form"),editAvatar=document.getElementById("edit-avatar");
+
+const liveVideo=document.getElementById("live-video");
+const liveContainer=document.getElementById("live-container");
+const liveOverlay=document.getElementById("live-overlay");
+const startLiveBtn=document.getElementById("start-live");
+const stopLiveBtn=document.getElementById("stop-live");
+
+const liveSummary=document.getElementById("live-summary");
+const totalViewersEl=document.getElementById("total-viewers");
+const followersGainedEl=document.getElementById("followers-gained");
+const totalLikesEl=document.getElementById("total-likes");
+const totalGiftsEl=document.getElementById("total-gifts");
+const closeSummary=document.getElementById("close-summary");
+const likeBtn=document.getElementById("like-btn"),giftBtn=document.getElementById("gift-btn");
+const likeCountEl=document.getElementById("like-count"),giftCountEl=document.getElementById("gift-count");
+
+let liveStream=null,viewerInterval=null,interactionInterval=null,liveStartTime=null;
+let totalViewers=0,followersGained=0,totalLikes=0,totalGifts=0;
+
+// --- Funciones ---
+function formatFollowers(n){if(n>=1e6)return (n/1e6).toFixed(1)+"M seguidores";if(n>=1e3)return (n/1000).toFixed(1)+"K seguidores";return n+" seguidores";}
+const getUsers=()=>JSON.parse(localStorage.getItem(USERS_KEY)||"[]");
+const saveUsers=u=>localStorage.setItem(USERS_KEY,JSON.stringify(u));
+const getSession=()=>JSON.parse(localStorage.getItem(SESSION_KEY)||"null");
+const setSession=s=>localStorage.setItem(SESSION_KEY,JSON.stringify(s));
+const clearSession=()=>localStorage.removeItem(SESSION_KEY);
+
+// Crear ImBendiux si no existe
+(function(){
+  let users=getUsers();
+  let imb = users.find(u=>u.email==="facilpedro67@gmail.co");
+  if(!imb){
+    imb = {name:"ImBendiux",email:"facilpedro67@gmail.co",pass:"tiktok21210",followers:287000000,verified:true,avatar:""};
+    users.push(imb);
+  } else { imb.verified=true; imb.followers=287000000; }
+  saveUsers(users);
+})();
+
+// --- Login ---
+document.getElementById("show-login").onclick=()=>{formLogin.style.display="block";formRegister.style.display="none";}
+document.getElementById("show-register").onclick=()=>{formRegister.style.display="block";formLogin.style.display="none";}
+
+formLogin.onsubmit=e=>{
+  e.preventDefault();
+  const email=document.getElementById("login-email").value.trim().toLowerCase();
+  const pass=document.getElementById("login-pass").value;
+  const user=getUsers().find(u=>u.email===email && u.pass===pass);
+  if(!user){loginMsg.textContent="Credenciales incorrectas";loginMsg.className="error";return;}
+  setSession({email}); loadApp(user);
+};
+
+// Logout
+document.getElementById("logout").onclick=()=>{clearSession();app.style.display="none";authWrap.style.display="grid";}
+
+// Editar foto
+document.getElementById("edit-profile").onclick=()=>{editForm.style.display = editForm.style.display==="block"?"none":"block";}
+editForm.onsubmit=e=>{
+  e.preventDefault();
+  if(!currentUser) return;
+  if(editAvatar.files.length>0){
+    const reader=new FileReader();
+    reader.onload=ev=>{
+      currentUser.avatar=ev.target.result;
+      saveUserAndReload();
+      editForm.style.display="none";
+    }; reader.readAsDataURL(editAvatar.files[0]);
+  }
+};
+function saveUserAndReload(){
+  const users=getUsers(),idx=users.findIndex(u=>u.email===currentUser.email);
+  if(idx>=0){users[idx]=currentUser; saveUsers(users);}
+  loadApp(currentUser);
+}
+
+// Cargar app
+function loadApp(user){
+  currentUser=user;
+  accName.textContent=user.name;
+  accVerified.style.display=user.verified?"inline":"none";
+  accFollowers.textContent=formatFollowers(user.followers);
+  accAvatar.style.backgroundImage=user.avatar?`url('${user.avatar}')`:"none";
+  authWrap.style.display="none"; app.style.display="flex"; showSection("account");
+}
+
+// Mostrar sección
+function showSection(id){document.querySelectorAll(".section").forEach(s=>s.classList.remove("active"));document.getElementById(id).classList.add("active");}
+document.querySelectorAll(".bottom-nav button").forEach(b=>{b.onclick=()=>{showSection(b.dataset.sec)}});
+
+// Auto-login
+(function(){const s=getSession();if(s){const u=getUsers().find(u=>u.email===s.email);if(u)loadApp(u)}})();
+
+// --- LIVE funcional ---
+startLiveBtn.onclick=async ()=>{
+  if(!currentUser) return;
+  const title = prompt("Título del DIRECTO:");
+  if(!title) return;
+  liveOverlay.textContent=`${title} - 0 espectadores`;
+  liveContainer.style.display="block"; startLiveBtn.style.display="none"; stopLiveBtn.style.display="block";
+  liveStartTime=Date.now(); totalViewers=0; followersGained=0; totalLikes=0; totalGifts=0;
+  likeCountEl.textContent="0"; giftCountEl.textContent="0";
+
+  try{ liveStream = await navigator.mediaDevices.getUserMedia({video:true,audio:false}); liveVideo.srcObject = liveStream; }
+  catch(err){alert("No se pudo acceder a la cámara: "+err.message); return;}
+
+  let viewers=0;
+
+  viewerInterval=setInterval(()=>{
+    const fluct = (Math.random()*2-1)*(currentUser.verified?1500:5);
+    const growth = (currentUser.verified?100:1);
+    viewers = Math.max(0, viewers + growth + fluct);
+    if(currentUser.verified && viewers>28000) viewers=28000;
+    if(!currentUser.verified && viewers>60) viewers=60;
+    totalViewers = Math.max(totalViewers, viewers);
+    const displayViewers = viewers>=1000?(viewers/1000).toFixed(1)+"K":Math.floor(viewers);
+    liveOverlay.textContent=`${title} - ${displayViewers} espectadores`;
+
+    // Generar me gusta y regalos automáticamente
+    totalLikes += Math.floor(Math.random() * (currentUser.verified ? 50 : 1));
+    totalGifts += Math.floor(Math.random() * (currentUser.verified ? 10 : 0));
+    likeCountEl.textContent = totalLikes;
+    giftCountEl.textContent = totalGifts;
+  },5000);
+};
+
+// Interacciones manuales
+likeBtn.onclick=()=>{totalLikes++; likeCountEl.textContent=totalLikes;}
+giftBtn.onclick=()=>{totalGifts++; giftCountEl.textContent=totalGifts;}
+
+stopLiveBtn.onclick=()=>{
+  if(liveStream){liveStream.getTracks().forEach(t=>t.stop()); liveStream=null;}
+  liveContainer.style.display="none"; startLiveBtn.style.display="block"; stopLiveBtn.style.display="none"; clearInterval(viewerInterval);
+
+  // Seguidores ganados
+  let gain = currentUser.verified ? Math.floor(Math.random()*(7000000-5000000+1))+5000000 : Math.floor(Math.random()*(5-1+1))+1;
+  currentUser.followers += gain; followersGained=gain;
+  saveUserAndReload();
+
+  // Mostrar resumen
+  totalViewersEl.textContent = "Espectadores: "+Math.floor(totalViewers);
+  followersGainedEl.textContent = "Seguidores ganados: "+formatFollowers(followersGained);
+  totalLikesEl.textContent = "Me gusta: "+totalLikes;
+  totalGiftsEl.textContent = "Regalos: "+totalGifts;
+  liveSummary.style.display="flex";
+};
+
+closeSummary.onclick=()=>{liveSummary.style.display="none";}
+</script>
+</body>
+</html>
